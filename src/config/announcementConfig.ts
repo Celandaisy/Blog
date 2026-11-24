@@ -5,7 +5,7 @@ export const announcementConfig: AnnouncementConfig = {
 	title: "",
 
 	// 公告内容
-	content: "刚开张，东西还在慢慢搬。",
+	content: "博客还在弄，过几天可能又变样。",
 
 	// 是否允许用户关闭公告
 	closable: true,
