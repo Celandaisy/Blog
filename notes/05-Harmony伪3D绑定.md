@@ -198,3 +198,55 @@ TPC 把画面平移、旋转、缩放，让它跟着这两点
 
 - [Transformation Limit Node · Harmony 24](https://docs.toonboom.com/help/harmony-24/premium/reference/node/constraint/transformation-limit-node.html)
 - [Two-Points Constraint Node · Harmony 24](https://docs.toonboom.com/help/harmony-24/premium/reference/node/constraint/two-point-constraint-node.html)
+---
+
+## 10. 关节接缝与形变（补记）
+
+> 补记：形变本身能做形状插值，卡住的是**接缝的圆弧性**。
+
+### 前提
+
+TPC 的旋转是绕 pivot 的**刚体旋转**。接缝要严丝合缝，必须满足：
+
+```
+两段共享同一个圆心和同一个半径
+旋转只绕这个圆心
+```
+
+### 冲突
+
+Envelope 的权重在关节附近必须从"随动"过渡到"静止"，过渡带会让接缝偏离圆弧。
+
+| 过渡带 | 形变 | 接缝 |
+|---|---|---|
+| 窄 | 僵硬 | 保持圆弧 |
+| 宽 | 自然 | 半径失配，露缝/重叠 |
+
+**所以：形状能变，接缝就保不住；接缝保住，形状就变不动。**
+
+这不是"IK 坏了" —— 求解器仍在工作，是**视觉结果**对不上：段长和旋转是按两点算的，接缝已经不圆了。
+
+### 四种处理
+
+| 方案 | 成本 | 备注 |
+|---|---|---|
+| 刚性关节区（权重归零） | 低 | 关节会偏僵 |
+| 关节补片 | 中 | TV 动画最常用 |
+| 关节球 | 中高 | 对造型要求高 |
+| 逐角度调权重 | 极高 | 高端做法，难维护 |
+
+### 人形 vs 四足
+
+| | 人形 | 马 |
+|---|---|---|
+| 截面 | 圆柱 | 蹄/掌骨/系部各异 |
+| 形变幅度 | 小 | 大 |
+| 接缝能否保持 | 基本可以 | 很难 |
+| 传统 360 | 可行 | 成本陡增 |
+
+这就是为什么实际项目会出现两套系统：人形传统（多角度换图 + 封套 + MC），四足平面（单角度 + Z + billboard）。
+
+### 参考
+
+- [Creating Envelope Deformation Rigs](https://docs.toonboom.com/fr/help/harmony-24/premium/deformation/create-envelope-deformation.html)
+- [Deformer On Deformer Wizard](https://docs.toonboom.com/help/harmony-24/premium/master-controller/use-deformer-on-deformer-wizard.html)
