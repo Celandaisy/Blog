@@ -14,5 +14,7 @@
   "src:assets/images/avatar-c.avif": "4339294d412b31291b",
   "public:assets/pipeline/matrix.png": "1a19151716121b1811",
   "public:assets/pipeline/layers.png": "1a171314110e16130f",
-  "public:assets/pipeline/flow.png": "18161215120e110f0c"
+  "public:assets/pipeline/flow.png": "18161215120e110f0c",
+  "public:assets/harmony/matrix.png": "1f1d161816120f0d0a",
+  "public:assets/harmony/hierarchy.png": "171410110f0c110e0b"
 }
