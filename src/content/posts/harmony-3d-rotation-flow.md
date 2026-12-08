@@ -1,169 +1,155 @@
 ---
-title: 伪 3D 分层：四个节点到底怎么传数据
+title: 调查报告：分层 billboard rig 的转 peg 失效问题
 published: 2026-12-08
-description: "Peg、Ortho Lock、Transformation Limit、TPC 的数据流梳理，以及转 peg 为什么不生效的两种可能。"
+description: "对 Peg / Ortho Lock / Transformation Limit / TPC 的数据流核查，列出已确认事实、候选原因与判别实验。"
 image: "/assets/harmony/topview-cam-vs-peg.png"
 tags: ["动画", "绑定", "管线"]
 category: 管线
 ---
 
-这篇不是教程，是我自己捋思路用的。
+这是一份调查记录，不是教程。
 
-你现在的方案是「分层 + billboard + 视差」，转相机没问题，转 master peg 有问题。下面把四个节点各自干什么、能确定什么、还差哪个实验，一条条写清楚。
+起因是一套 Harmony 里的分层 billboard rig：角色拆成若干平面沿 Z 排开，每层正对相机，希望转相机或转角色都能产生视差。现象是「转相机正常，转 master peg 不生效」。下面是核查结果，按证据强度分级。
 
 ---
 
-## 先说能确定的三件事
+## 一、已确认的事实
 
-### ① 转相机和转角色，数学上必须等价
+### 1. 数学上，转相机与转场景等价
 
-画面 = `P · V⁻¹ · M`（投影 · 相机 · 物体）。
+画面由三项决定：`图像 = P · V⁻¹ · M`。
 
-- 相机转 θ：`V⁻¹ → V⁻¹·R⁻¹`
-- 场景整体转 −θ：`M → R⁻¹·M`
+- 相机转 θ：`V⁻¹ → V⁻¹ · R⁻¹`
+- 场景整体转 −θ：`M → R⁻¹ · M`
 
-两式一模一样。对整个场景和相机同时施加一个刚体变换，图像逐像素不变。
+两式相同。对整个场景与相机施加同一个刚体变换，图像逐像素不变。
 
-billboard 也不破坏这个结论：它对齐的是「元素与相机的相对朝向」，场景整体旋转后这个相对朝向不变。
+billboard 不破坏该结论：它对齐的是「元素与相机的相对朝向」，场景整体旋转后相对朝向不变。
 
-**所以只要你的层永远正对相机，转相机和转 peg 必须得到同一张图。** 不等价，一定是某个节点把东西吃了。
+**推论**：只要每层始终正对相机，转相机与转 peg 必须产生相同的相对几何，差别只能是整体平移。
 
 ![俯视图对比](/assets/harmony/topview-cam-vs-peg.png)
 
-### ② Ortho Lock 是「绝对朝向」，不是「相对补偿」
+### 2. Ortho Lock 是「绝对朝向对齐相机」
 
 官方原文（[Locking Drawings to the Camera Angle](https://docs.toonboom.com/fr/help/harmony-25/premium/3d-space/lock-drawing-camera-angle.html)）：
 
 > Ortholock forces your drawing layer to always follow the Camera angle. It does not follow its position or zooming level, only the rotation.
 
-拆开看：
+拆解：
 
-| 它做什么 | 后果 |
+| 行为 | 后果 |
 |---|---|
-| 把朝向对齐相机（绝对） | 上游的 3D 旋转会被覆盖掉 |
-| 不管位置 | 位置照常跟父级走 → 视差还在 |
-| 不管缩放 | 推拉镜头时大小不变 |
+| 朝向被设为相机朝向（绝对） | 上游 3D 旋转被覆盖 |
+| 不跟随位置 | 位置照常跟父级 → 视差保留 |
+| 不跟随缩放 | 推拉不改变大小 |
 
-这条对我们有利：**它就是你要的 billboard，而且它是"直接设为相机朝向"，不是"算一个补偿量"**。所以上游怎么转，它都会给你掰回来。
+这条对方案有利：它正是所需的 billboard，且实现方式是「直接设置」而非「计算补偿量」。
 
-顺带一个坑：文档明确写了 **Ortho Lock 放在 symbol 里不生效**（拿不到根场景的相机）。你节点图里有 `group_1-P` 这种容器，得确认 Ortho Lock 不在 symbol 内部。
+另有一条官方限制：**Ortho Lock 放在 symbol 内不生效**（取不到根场景相机）。节点结构中的 `group_*` 容器需确认是否属于 symbol。
 
-### ③ 视差确实是 `Δz · sinθ`
-
-正交投影，相机转 θ，深度差 Δz 的两层，画面横向位移差就是 `Δz·sinθ`；透视下是 `Δz·tanθ`。
-
-这解释了：
+### 3. 视差量 = Δz · sinθ（正交）/ Δz · tanθ（透视）
 
 | Δz | 10° | 20° | 30° |
 |---|---|---|---|
 | 10 px | 1.7 | 3.4 | 5.0 |
-| 30 px | 5.2 | 10.3 | 15 |
-| 60 px | 10.4 | 20.5 | 30 |
+| 30 px | 5.2 | 10.3 | 15.0 |
+| 60 px | 10.4 | 20.5 | 30.0 |
 
-层间差几十像素，转 20° 就是十几像素的错位 —— 接缝会开。
+这说明两件事：视差强度由层间 Z 差直接决定；同一批数字也决定了接缝开口的宽度。
 
 ---
 
-## 四个节点各自的实际职责
+## 二、节点数据流
 
-| 节点 | 它拿什么 | 它给什么 | 关键点 |
+| 节点 | 输入 | 输出 | 对 3D 旋转的处理 |
 |---|---|---|---|
-| **Peg** | 父级变换 | 加了平移/旋转/缩放/切变 | 纯传递，3D 也传 |
-| **Ortho Lock** | 父级链 + 相机 | 朝向被设成相机朝向 | 覆盖上游旋转；位置不管 |
-| **Transformation Limit** | 整条父链的合成矩阵 | 按比例重建后的变换 | 只对**平移**做比例 |
-| **Two-Points Constraint** | 两个 peg 的 pivot | 让子元素跟着这两点 | `Flatten Type` 决定 Z 怎么处理 |
+| Peg | 父级变换 | 平移/旋转/缩放/切变 | 传递 |
+| Ortho Lock | 父级链 + 相机 | 朝向 = 相机朝向 | 覆盖 |
+| Transformation Limit | 整条父链的合成矩阵 | 按比例重建的变换 | **待验证**（见下） |
+| Two-Points Constraint | 两个 peg 的 pivot | 子元素跟随两点 | 由 Flatten Type 决定 |
 
-真正需要抠细节的是 TL 和 TPC。
+需要重点核查的是 Transformation Limit 与 Two-Points Constraint。
 
 ---
 
-## Transformation Limit：能确定的和不能确定的
+## 三、候选原因
+
+### 候选 A：Transformation Limit 重建时丢失 3D 旋转
+
+**证据强度：中（机制推理，未证实）**
 
 官方原文（[Transformation Limit Node](https://docs.toonboom.com/help/harmony-24/premium/reference/node/constraint/transformation-limit-node.html)）：
 
 > This node is designed to limit **2D and 3D translations**, but **not 3D rotations or scaling**.
 
-**能确定的**：
+文档说明它「不负责限制 3D 旋转」，但未说明 3D 旋转是**透传**还是**丢弃**。两种读法都成立。
 
-- 节点面板里那几个百分比，作用对象是 Translate X/Y/Z、Rotate（2D）、Skew、Scale
-- 3D 旋转不在它的比例体系里
-
-**不能确定的**（这点我上一版说话太满）：
-
-> 3D 旋转是「原样透传」，还是「重建时被丢掉」？
-
-文档只说"不负责限制 3D 旋转"，没说清是"不限制所以直接过"还是"不支持所以丢失"。**两种都读得通。**
-
-但它自己的机制暗示了后一种：
+其工作机制倾向于后者：
 
 ```
 ① 取整条父链的合成矩阵
 ② 拆成 2D 旋转 + 平移 + 切变 + 缩放
-③ 乘比例
-④ 重建，交给子级
+③ 各项乘百分比
+④ 重建后交给子级
 ```
 
-如果第 ② 步只拆得出 2D 旋转，那第 ④ 步重建出来的东西里就没有 3D 旋转 —— 等于丢了。
+若第 ② 步无法分解出 3D 旋转，则第 ④ 步重建的结果中不含 3D 旋转。
 
-**这是推理，不是文档原话。** 要靠实验确认：
+**这是推理，不是文档结论。**
 
-### 决定性实验
+### 候选 B：Ortho Lock 位于被转节点之上
 
-```
-Z 全部 = 0
-临时把 TL 旁路（父级直连到下面）
-转 master peg 的 Y 20°
-```
+**证据强度：高（可直接观察）**
 
-| 结果 | 说明 |
+若被转的 peg 在 Ortho Lock 之上，其 3D 旋转会被覆盖，画面保持不变；若在之下，旋转保留，画面出现斜切。
+
+**判别特征**：
+
+| 画面表现 | 含义 |
 |---|---|
-| 旁路后能看到斜切，装回 TL 就没有 | **TL 确实吃了 3D 旋转** |
-| 旁路前后一样（都不动） | 不是 TL，问题在别处（见下） |
+| 完全不变 | 旋转被 Ortho Lock 覆盖 |
+| 变窄 / 变斜 | 旋转保留，只是被斜切 |
+
+### 候选 C：TPC 的目标点带 Z，`Flatten Type` 为 Ignore 3D
+
+**证据强度：中（影响对齐，不影响「是否生效」）**
+
+`Ignore 3D Transform` 使约束只使用目标点的 XY。若两个目标 peg 本身在 Z 上有偏移，约束解算位置与画面位置会不一致。
+
+此项不解释「转 peg 无反应」，但会解释「转完之后接缝不对」。
 
 ---
 
-## 如果不是 TL，还有两个嫌疑
+## 四、判别实验
 
-### 嫌疑 A：Ortho Lock 放错位置
+按顺序做，三步足以定位。
 
-如果被转的那个 peg 在 Ortho Lock **下面**，那旋转不该被吃（会被保留 → 斜切）。
-如果它在 Ortho Lock **上面**，旋转会被覆盖 → 画面不变。
+**实验 1：确认是「不变」还是「变斜」**
 
-**判断方法**：转一下，看画面是"完全不变"还是"变窄/变斜"。
-- 完全不变 → 被覆盖（Ortho Lock 在上）
-- 变窄 → 旋转保留（Ortho Lock 在下），只是斜切
+Z 全部为 0，转 master peg 的 Y 轴 20°。
 
-### 嫌疑 B：TPC 的 Flatten Type
+- 完全不变 → 候选 B
+- 变窄/变斜 → 旋转保留，继续实验 2
 
-`Ignore 3D Transform` 会让约束只认 XY。如果你有两个目标点本身带 Z，那约束解出来的位置和画面就会偏。
+**实验 2：旁路 Transformation Limit**
 
-这一条不影响"转 peg 是否生效"，但会影响"转完对不对齐"。
+将 TL 从链路中移除（父级直连下游），重复实验 1。
 
----
+- 旁路后出现变化、装回后消失 → 候选 A 成立
+- 旁路前后一致 → TL 不是原因
 
-## TPC 的三个 Flatten Type（顺带记一下）
+**实验 3：检查目标点 Z 与 Flatten Type**
 
-| 值 | 行为 | 什么时候用 |
-|---|---|---|
-| `Ignore 3D Transform` | 只认两点的 XY，忽略 Z | 纯平面角色 |
-| `Allow 3D Transform` | 元素跟着两点在 3D 里旋转 | 目标点真的在 3D 空间动 |
-| `Project to Plane` | 限制 2D，但按相机视角投影 3D 位置 | 想有纵深但不改变叠放顺序 |
+查看两个 TPC 的目标 peg 是否带有 Z 偏移；若带，把 `Flatten Type` 改为 `Allow 3D Transform` 或 `Project to Plane` 对比结果。
 
 ---
 
-## 为什么分层错位看起来像"转身"
+## 五、可行结构
 
-![错位与轮廓](/assets/harmony/multiplier-composite.png)
+在原因确认前，以下三种结构均可独立成立。
 
-三层是叠在一起的。一错位，被挡住的层露出来 —— **外轮廓变了**，人才会读成"转了"。
-
-只是平移不算转身，露出新轮廓才算。
-
----
-
-## 三种能跑起来的结构
-
-### A. 相机驱动（你现在这个是通的）
+**A. 相机驱动**
 
 ```
 相机（唯一旋转源）
@@ -171,39 +157,46 @@ Z 全部 = 0
     └── OrthoLock（每层一个）
 ```
 
-转相机 → 各层按 Z 错位、朝向不变。**这条路已验证可用。**
+转相机时各层按 Z 错位、朝向不变。已实测可用。代价是角色无法在画框内自行旋转。
 
-### B. 卡片倾斜（想让角色自己在画框里歪）
+**B. 卡片倾斜**
 
 ```
-master peg（只做位置 / Z）
+master peg（位置 / Z）
 └── IK（TPC + TL）
-    └── OrthoLock（整个角色一个）
+    └── OrthoLock（整体一个）
         └── Peg_Tilt（3D 倾斜）
             └── 各部件
 ```
 
-倾斜发生在 Ortho Lock 之后 → 不会被覆盖。整卡一起歪，不会散。
+倾斜发生在 Ortho Lock 之后，不会被覆盖；整卡同步倾斜，不会散。代价是 IK 无法感知该倾斜。
 
-代价：IK 看不到这个倾斜（它在 TPC 下面）。
+**C. 换图转身**
 
-### C. 真转身
-
-换图 + Master Controller。跟分层方案无关。
+多角度图 + Master Controller。与分层方案无关。
 
 ---
 
-## 一句话总结
+## 六、为什么分层错位看起来像「转身」
 
-> 数学上转相机 ≡ 转 peg。
-> Ortho Lock 不背锅 —— 它就是把朝向绝对对齐相机。
-> 转 peg 不生效，最可能是 **TL 重建时丢掉了 3D 旋转**，但这条需要"旁路 TL"实验确认。
+![错位与轮廓变化](/assets/harmony/multiplier-composite.png)
+
+三层重叠。相对错位后，原本被遮挡的层露出，外轮廓改变 —— 观感上才是「转了」。单纯的平移不产生这种效果。
 
 ---
 
-## 参考
+## 七、未决问题
+
+1. Transformation Limit 对 3D 旋转是透传还是丢弃（实验 2）
+2. Ortho Lock 在 `group` 容器内是否仍能取得根场景相机
+3. TPC 目标点是否带 Z，`Flatten Type` 当前取值是否合适
+4. 旋转中心选在前腿平面中心时，是否需要额外补偿整体平移
+
+---
+
+## 八、参考
 
 - [Locking Drawings to the Camera Angle](https://docs.toonboom.com/fr/help/harmony-25/premium/3d-space/lock-drawing-camera-angle.html)
 - [Transformation Limit Node](https://docs.toonboom.com/help/harmony-24/premium/reference/node/constraint/transformation-limit-node.html)
 - [Two-Points Constraint Node](https://docs.toonboom.com/help/harmony-24/premium/reference/node/constraint/two-point-constraint-node.html)
-- 上一篇：[2D 角色的 360° 旋转：换图、形变，与绕不开的接缝](/posts/harmony-360-rotation/)
+- 相关：[2D 角色的 360° 旋转：换图、形变，与绕不开的接缝](/posts/harmony-360-rotation/)
