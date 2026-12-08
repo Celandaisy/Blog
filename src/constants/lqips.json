@@ -17,5 +17,9 @@
   "public:assets/pipeline/flow.png": "18161215120e110f0c",
   "public:assets/harmony/matrix.png": "1f1d161816120f0d0a",
   "public:assets/harmony/hierarchy.png": "171410110f0c110e0b",
-  "public:assets/harmony/joint-seam.png": "16141012100c13110d"
+  "public:assets/harmony/joint-seam.png": "16141012100c13110d",
+  "public:assets/harmony/topview-cam-vs-peg.png": "1c1915181511161410",
+  "public:assets/harmony/multiplier-composite.png": "1e1c171a1813161410",
+  "public:assets/harmony/multiplane-proof.png": "19161116130f15120f",
+  "public:assets/harmony/fig-diff.png": "1c1915181612181611"
 }
