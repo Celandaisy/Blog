@@ -1,7 +1,7 @@
 ---
-title: 实测：Transformation Limit 如何让两段腿在 3D 旋转时散开
+title: 实测：Transformation Limit 为什么会让两段腿散开（已定位根因）
 published: 2026-12-09
-description: "三份逐节点矩阵数据，对比有/无 TL 与旋转前后的差异，定位到膝盖参考点的位移。"
+description: "三份逐节点矩阵数据 + 官方文档的两条规则：TL 默认吃整条父链，而它看不懂 3D 旋转。"
 image: "/assets/harmony/topview-cam-vs-peg.png"
 tags: ["动画", "绑定", "管线"]
 category: 管线
@@ -79,32 +79,55 @@ TL 按比例处理后交给 Peg_2（膝盖）
 
 ---
 
-## 四、还没确定的一步
+## 四、根因（已解决）
 
-TL 面板里，具体是哪一项把膝盖推走的：
+TL 官方文档里有两条规则，单看都没问题，叠起来就出事：
 
-| 参数 | 取值范围 | 嫌疑 |
-|---|---|---|
-| Translate X / Y | 0~100 | 低 |
-| **Translate Z** | 0 或 100 | **高** |
-| **Rotate** | 0 或 100 | 中 |
-| Skew / Scale | 0 | 低 |
+### 规则 1：TL 处理的是「整条父级链合成后的变换」
 
-### 四组实验
+> The transformations that are processed by the Transform Limit node are **not the ones of its immediate parent**, but rather, the ones of the **entire hierarchy of parents it is connected to combined**.
 
-保持 20° 旋转，每次只改一格，测 `Peg_4` 与 `Peg_5` 的差：
+不是只看直接父级，而是往上一直算到底。
 
-| # | Translate Z | Rotate | 差值 |
-|---|---|---|---|
-| 1 | 0 | 0 | ? |
-| 2 | 100 | 0 | ? |
-| 3 | 0 | 100 | ? |
-| 4 | 100 | 100 | ? |
+### 规则 2：TL 不支持 3D 旋转
 
-差值为 0 的那一组，说明对应的参数就是原因。
+> This node is designed to limit **2D and 3D translations**, but **not 3D rotations or scaling**.
+
+### 叠加的后果
+
+```
+rotat peg（3D 旋转）在 TL 上面
+   ↓
+TL 默认把整条父链合成进来 → 3D 旋转也在里面
+   ↓
+TL 看不懂 3D 旋转 → 揉坏了
+   ↓
+膝盖 Peg_2 拿到错误变换
+   ↓
+两条腿以不同主点解算 → 差 0.148
+```
+
+**不是 TL 有 bug，是它在处理一个它不支持的东西。**
+
+### 解法：middle port
+
+> If you need the Transformation-Limit node to only process the transformations of one or some of its parents and **ignore the parents past a certain point in the hierarchy**, simply connect the **first parent the Transformation-Limit node should ignore to its middle input port**.
+
+操作：
+
+```
+body_1-P_1-P-P-P     ← rotat peg
+      ↓
+body_1-P_1-P-P        ← 接到所有 TL 的 middle port
+      ↓
+（TL 从这一层往下算，3D 旋转被排除）
+```
+
+接完之后：**TL 只处理平面内变换，膝盖正常，两段不再分叉。**
+
+> 删掉 TL 也能"正常"，但会失去阻尼；接 middle port 是更好的方案。
 
 ---
-
 ## 五、改进路线
 
 ### A. 不用 TL
