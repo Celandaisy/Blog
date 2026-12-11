@@ -1,4 +1,26 @@
-<!-- 
+<!--
 	你可以在这个文件中使用HTML内容自定义网站底部的footer
-	You can use html to customize the footer at the bottom of the website in this file. 
+	You can use html to customize the footer at the bottom of the website in this file.
 -->
+<p class="footer-credit">
+  Banner art: <a href="https://derpibooru.org/images/2162809" target="_blank" rel="noopener noreferrer">kaleido-art</a>
+  · 本站为个人学习用途，作品版权归原作者所有
+</p>
+
+<style>
+  .footer-credit {
+    margin: 0.5rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.6;
+    text-align: center;
+    color: var(--content-meta);
+  }
+  .footer-credit a {
+    color: var(--primary);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+  .footer-credit a:hover {
+    border-bottom-color: var(--primary);
+  }
+</style>
