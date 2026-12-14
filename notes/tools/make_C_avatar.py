@@ -7,11 +7,11 @@ S = 512
 OUT = r"E:\text\avatar_gen"
 os.makedirs(OUT, exist_ok=True)
 
-BG = (14, 12, 9)
-CREAM = (238, 224, 202)
-GOLD = (176, 138, 78)
-GOLD_HI = (214, 178, 118)
-PLUM = (106, 90, 156)
+BG = (7, 11, 26)
+CREAM = (241, 244, 255)
+GOLD = (198, 88, 132)
+GOLD_HI = (240, 126, 168)
+PLUM = (150, 120, 214)
 
 SCRIPT = r"F:\blog\Firefly\public\assets\fonts\GreatVibes-Regular-2.otf"
 SERIF = r"C:\Windows\Fonts\georgia.ttf"

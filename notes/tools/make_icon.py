@@ -10,9 +10,9 @@ FONT_CANDIDATES = [
 ]
 FONT = next((f for f in FONT_CANDIDATES if os.path.exists(f)), None)
 
-BG = (14, 12, 9)       # #0e0c09
-FG = (246, 238, 221)   # #f6eedd
-ACCENT = (201, 160, 99) # #c9a063
+BG = (7, 11, 26)       # #070b1a
+FG = (241, 244, 255)   # #f1f4ff
+ACCENT = (232, 106, 156) # #e86a9c
 
 
 def make(size: int, bg, fg, accent, transparent=False) -> Image.Image:
@@ -48,7 +48,7 @@ out = [
     (r"F:\blog\Firefly\public\favicon\celandaisy-32.png", 32, BG, FG, ACCENT, False),
     (r"F:\blog\Firefly\public\favicon\celandaisy-180.png", 180, BG, FG, ACCENT, False),
     (r"F:\blog\Firefly\src\assets\images\logo\celandaisy-dark.png", 192, BG, FG, ACCENT, False),
-    (r"F:\blog\Firefly\src\assets\images\logo\celandaisy-light.png", 192, (248, 244, 234), (40, 32, 20), (143, 108, 51), False),
+    (r"F:\blog\Firefly\src\assets\images\logo\celandaisy-light.png", 192, (245, 244, 251), (40, 32, 52), (194, 62, 124), False),
 ]
 
 for path, size, bg, fg, accent, transparent in out:

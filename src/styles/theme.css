@@ -93,33 +93,33 @@
 
 /* ===== minty-theme: dark editorial, Abel + Source Code Pro, square ===== */
 :root.dark {
-  /* 配色改为「夜空蓝 + 暖金」：配合彩虹音爆横幅 */
-  --page-bg: #0b1022;
-  --card-bg: #121a33;
-  --card-bg-transparent: rgba(18,26,51,.72);
-  --primary: #d9a35f;
-  --btn-content: #e8eefc;
-  --btn-regular-bg: #1a2340;
-  --btn-regular-bg-hover: #222c4d;
-  --btn-regular-bg-active: #2b365c;
-  --btn-plain-bg-hover: #16203c;
-  --btn-plain-bg-active: #1e2948;
-  --deep-text: #eef1fb;
-  --content-meta: rgba(224,231,250,.55);
-  --meta-divider: rgba(224,231,250,.2);
-  --line-divider: rgba(255,255,255,.085);
-  --line-color: rgba(255,255,255,.11);
-  --selection-bg: rgba(217,163,95,.28);
+  /* 配色：从彩虹音爆里取色 —— 夜空蓝底 + 品红强调 */
+  --page-bg: #070b1a;
+  --card-bg: #101631;
+  --card-bg-transparent: rgba(16,22,49,.72);
+  --primary: #e86a9c;
+  --btn-content: #eef2ff;
+  --btn-regular-bg: #18203e;
+  --btn-regular-bg-hover: #212a4c;
+  --btn-regular-bg-active: #2a3459;
+  --btn-plain-bg-hover: #131a37;
+  --btn-plain-bg-active: #1b2342;
+  --deep-text: #f1f4ff;
+  --content-meta: rgba(212,222,252,.58);
+  --meta-divider: rgba(212,222,252,.2);
+  --line-divider: rgba(150,170,255,.12);
+  --line-color: rgba(150,170,255,.16);
+  --selection-bg: rgba(232,106,156,.3);
   --radius-large: 0px;
   --radius-2xl: 0px;
   --radius-3xl: 0px;
 }
 :root:not(.dark) {
-  --page-bg: #f8f4ea;
-  --card-bg: #fffdf8;
-  --primary: #7d5f2c;
-  --btn-content: #4a3c26;
-  --line-divider: rgba(40,32,20,.1);
+  --page-bg: #f5f4fb;
+  --card-bg: #ffffff;
+  --primary: #c23e7c;
+  --btn-content: #4a3550;
+  --line-divider: rgba(30,32,60,.1);
   --radius-large: 0px;
   --radius-2xl: 0px;
   --radius-3xl: 0px;
